@@ -64,7 +64,7 @@ export async function GET(request) {
     return NextResponse.json({
       success: true,
       month: `${year}-${String(month).padStart(2, '0')}`,
-      count,
+      orderCount: count,
       revenue,
     })
   } catch (err) {

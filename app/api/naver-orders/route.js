@@ -1,46 +1,61 @@
 import { getNaverAccessToken, getFetch, NAVER_API_BASE } from '@/lib/naverAuth'
 import { NextResponse } from 'next/server'
 
+export const runtime = 'nodejs'
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url)
     const year = parseInt(searchParams.get('year') || new Date().getFullYear())
     const month = parseInt(searchParams.get('month') || new Date().getMonth() + 1)
 
-    const token = await getNaverAccessToken()
+    let token
+    try {
+      token = await getNaverAccessToken()
+    } catch (tokenErr) {
+      return NextResponse.json({ success: false, error: `토큰 발급 실패: ${tokenErr.message}` }, { status: 500 })
+    }
     const pFetch = getFetch()
 
     const from = new Date(year, month - 1, 1)
     const to = new Date(year, month, 0, 23, 59, 59)
 
-    let allOrders = []
+    const orderMap = new Map()
 
-    // 7일 단위로 청크 조회 (네이버 API 범위 제한 대응)
-    let chunkStart = new Date(from)
-    while (chunkStart <= to) {
-      let chunkEnd = new Date(chunkStart)
-      chunkEnd.setDate(chunkEnd.getDate() + 6)
-      if (chunkEnd > to) chunkEnd = to
+    // 배송완료 + 구매확정 모두 조회 (오래된 주문은 구매확정으로 넘어감)
+    const statuses = ['PAYED', 'DELIVERING', 'DELIVERED', 'PURCHASE_DECIDED']
 
-      const params = new URLSearchParams({
-        lastChangedFrom: chunkStart.toISOString(),
-        lastChangedTo: chunkEnd.toISOString(),
-        lastChangedType: 'DELIVERED',
-        limitCount: '300',
-      })
+    for (const status of statuses) {
+      let chunkStart = new Date(from)
+      while (chunkStart <= to) {
+        let chunkEnd = new Date(chunkStart)
+        chunkEnd.setDate(chunkEnd.getDate() + 6)
+        if (chunkEnd > to) chunkEnd = to
 
-      const res = await pFetch(
-        `${NAVER_API_BASE}/pay-order/seller/product-orders/last-changed-statuses?${params}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      )
-      const data = await res.json()
+        const params = new URLSearchParams({
+          lastChangedFrom: chunkStart.toISOString(),
+          lastChangedTo: chunkEnd.toISOString(),
+          lastChangedType: status,
+          limitCount: '300',
+        })
 
-      if (data.data?.lastChangeStatuses) {
-        allOrders.push(...data.data.lastChangeStatuses)
+        const res = await pFetch(
+          `${NAVER_API_BASE}/pay-order/seller/product-orders/last-changed-statuses?${params}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        )
+        const data = await res.json()
+
+        if (data.data?.lastChangeStatuses) {
+          for (const o of data.data.lastChangeStatuses) {
+            orderMap.set(o.productOrderId, o) // 중복 제거
+          }
+        }
+
+        chunkStart.setDate(chunkStart.getDate() + 7)
       }
-
-      chunkStart.setDate(chunkStart.getDate() + 7)
     }
+
+    const allOrders = Array.from(orderMap.values())
 
     // 주문 상세 조회 (금액 포함)
     const orderIds = allOrders.map(o => o.productOrderId)
@@ -71,7 +86,7 @@ export async function GET(request) {
     return NextResponse.json({
       success: true,
       month: `${year}-${String(month).padStart(2, '0')}`,
-      count: orderIds.length,
+      orderCount: orderIds.length,
       revenue: totalRevenue,
     })
   } catch (err) {

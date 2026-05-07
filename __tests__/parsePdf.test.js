@@ -62,6 +62,17 @@ WMS이용비 1 30,000 30,000
     expect(result.total).toBe(766590)
   })
 
+  test('parses boxBreakdown correctly', () => {
+    const result = parseSettlementText(sampleText)
+    expect(result.boxBreakdown).toEqual({ '소': 10, '대': 2 })
+  })
+
+  test('boxBreakdown excludes zero-count sizes', () => {
+    const result = parseSettlementText(sampleText)
+    expect(result.boxBreakdown['중']).toBeUndefined()
+    expect(result.boxBreakdown['특대']).toBeUndefined()
+  })
+
   test('returns null for unparseable text', () => {
     const result = parseSettlementText('랜덤 텍스트')
     expect(result).toBeNull()

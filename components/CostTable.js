@@ -1,6 +1,6 @@
 'use client'
 
-const COST_ITEMS = ['택배비', '보관비', '입고비', '스티커작업비', '합포비', 'WMS이용비', '소계', '부가세', '합계']
+const COST_ITEMS = ['택배비', '포장작업비', '보관비', '입고비', '스티커작업비', '합포비', 'WMS이용비', '소계', '부가세', '합계']
 
 export default function CostTable({ monthlyData, months }) {
   if (!months || months.length === 0) {

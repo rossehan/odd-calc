@@ -4,7 +4,7 @@ import { useApp } from '@/context/AppContext'
 import FileUpload from './FileUpload'
 import ManualSettlement from './ManualSettlement'
 import PricingEditor from './PricingEditor'
-import { extractPdfText, parseSettlementText } from '@/lib/parsePdf'
+// PDF 파싱은 서버 API 사용
 import { countXlsxRows, aggregateOrders } from '@/lib/parseXlsx'
 
 export default function SettingsPanel({ onShowQuote }) {
@@ -57,23 +57,22 @@ export default function SettingsPanel({ onShowQuote }) {
   }
 
   const handleSettlementPdfs = async (files) => {
-    const results = []
     setParseError(false)
-    for (const file of files) {
-      try {
-        const buffer = await file.arrayBuffer()
-        const text = await extractPdfText(buffer)
-        const parsed = parseSettlementText(text)
-        if (parsed) {
-          results.push({ filename: file.name, ...parsed })
-        } else {
-          setParseError(true)
-        }
-      } catch {
+    try {
+      const formData = new FormData()
+      for (const file of files) formData.append('files', file)
+      const res = await fetch('/api/parse-settlement', { method: 'POST', body: formData })
+      const data = await res.json()
+      if (data.success && data.results) {
+        const ok = data.results.filter(r => !r.error)
+        if (ok.length > 0) setParsedSettlements(ok)
+        else setParseError(true)
+      } else {
         setParseError(true)
       }
+    } catch {
+      setParseError(true)
     }
-    setParsedSettlements(results)
   }
 
   const confirmSettlements = () => {

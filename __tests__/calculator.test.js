@@ -1,4 +1,4 @@
-import { calcMonthCost, predictNextMonth, calcRevenueRatio, crossValidate } from '@/lib/calculator'
+import { calcMonthCost, predictNextMonth, calcRevenueRatio, crossValidate, calcBoxRatios, predictCurrentMonth } from '@/lib/calculator'
 
 describe('calcMonthCost', () => {
   test('calculates delivery cost from order count', () => {
@@ -17,6 +17,35 @@ describe('calcMonthCost', () => {
     })
     expect(result['보관비']).toBe(558000)
     expect(result['입고비']).toBe(78000)
+  })
+
+  test('uses boxRatios for delivery cost when no settlement', () => {
+    const result = calcMonthCost({
+      orderCount: 100,
+      pricing: { '택배비_소': 2250, '택배비_대': 3000, 'WMS이용비': 30000 },
+      settlement: {},
+      boxRatios: { '소': 0.8, '대': 0.2 },
+    })
+    // 소 80건 × 2250 = 180,000 + 대 20건 × 3000 = 60,000 = 240,000
+    expect(result['택배비']).toBe(240000)
+  })
+
+  test('falls back to flat rate when no boxRatios', () => {
+    const result = calcMonthCost({
+      orderCount: 100,
+      pricing: { '택배비_소': 2250, 'WMS이용비': 30000 },
+    })
+    expect(result['택배비']).toBe(225000)
+  })
+
+  test('settlement 택배비 overrides boxRatios calculation', () => {
+    const result = calcMonthCost({
+      orderCount: 100,
+      pricing: { '택배비_소': 2250, 'WMS이용비': 30000 },
+      settlement: { '택배비': 300000 },
+      boxRatios: { '소': 0.8, '대': 0.2 },
+    })
+    expect(result['택배비']).toBe(300000)
   })
 
   test('calculates subtotal and tax', () => {
@@ -79,5 +108,61 @@ describe('crossValidate', () => {
   test('flags high error rate', () => {
     const result = crossValidate(20000, 28500)
     expect(result.isHighError).toBe(true)
+  })
+})
+
+describe('predictCurrentMonth', () => {
+  test('extrapolates current month orders', () => {
+    const result = predictCurrentMonth({
+      currentOrders: 50,
+      elapsedDays: 10,
+      totalDays: 31,
+      pricing: { '택배비_소': 2250, 'WMS이용비': 30000 },
+      boxRatios: null,
+    })
+    expect(result.projectedOrders).toBe(155)
+    expect(result.progress).toBeCloseTo(32.3, 0)
+  })
+
+  test('applies boxRatios to projected delivery cost', () => {
+    const result = predictCurrentMonth({
+      currentOrders: 50,
+      elapsedDays: 10,
+      totalDays: 31,
+      pricing: { '택배비_소': 2250, '택배비_대': 3000, 'WMS이용비': 30000 },
+      boxRatios: { '소': 0.8, '대': 0.2 },
+    })
+    expect(result.projectedOrders).toBe(155)
+    expect(result['택배비']).toBeGreaterThan(0)
+  })
+
+  test('handles elapsedDays 0 gracefully', () => {
+    const result = predictCurrentMonth({
+      currentOrders: 0,
+      elapsedDays: 0,
+      totalDays: 31,
+      pricing: { '택배비_소': 2250, 'WMS이용비': 30000 },
+    })
+    expect(result.projectedOrders).toBe(0)
+  })
+})
+
+describe('calcBoxRatios', () => {
+  test('computes average ratios from settlements with boxBreakdown', () => {
+    const settlements = {
+      '2026-03': { '택배비': 28500, boxBreakdown: { '소': 10, '대': 2 } },
+      '2026-04': { '택배비': 45000, boxBreakdown: { '소': 18, '중': 2 } },
+    }
+    const ratios = calcBoxRatios(settlements)
+    expect(ratios['소']).toBeCloseTo(0.867, 1)
+    expect(ratios['대']).toBeCloseTo(0.083, 1)
+    expect(ratios['중']).toBeCloseTo(0.05, 1)
+  })
+
+  test('returns null when no boxBreakdown data', () => {
+    const settlements = {
+      '2026-03': { '택배비': 28500 },
+    }
+    expect(calcBoxRatios(settlements)).toBeNull()
   })
 })

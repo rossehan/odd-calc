@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ODD 물류비 시뮬레이터</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'Pretendard', sans-serif; background: #f5f5f5; color: #1a1a1a; padding: 24px; }
+  h1 { font-size: 28px; margin-bottom: 8px; }
+  h2 { font-size: 20px; margin-bottom: 12px; color: #333; }
+  h3 { font-size: 15px; margin-bottom: 8px; color: #555; }
+  .subtitle { color: #888; font-size: 14px; margin-bottom: 32px; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 20px; }
+  .hero { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; text-align: center; padding: 32px; }
+  .hero .amount { font-size: 48px; font-weight: 800; margin: 8px 0; }
+  .hero .label { font-size: 14px; color: #aaa; }
+  .metric { text-align: center; }
+  .metric .value { font-size: 28px; font-weight: 700; color: #1a1a1a; }
+  .metric .label { font-size: 12px; color: #888; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; padding: 10px 12px; background: #f8f8f8; border-bottom: 2px solid #eee; font-weight: 600; color: #555; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
+  tr:hover td { background: #fafafa; }
+  .text-right { text-align: right; }
+  .text-center { text-align: center; }
+  .bold { font-weight: 700; }
+  .total-row td { background: #f0f7ff; font-weight: 700; border-top: 2px solid #ddd; }
+  input[type=number], select { border: 1px solid #ddd; border-radius: 6px; padding: 8px 12px; font-size: 14px; width: 100%; }
+  input[type=range] { width: 100%; margin: 8px 0; accent-color: #2563eb; }
+  .slider-group { margin-bottom: 16px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .slider-header .name { font-weight: 600; font-size: 14px; }
+  .slider-header .val { font-size: 18px; font-weight: 700; color: #2563eb; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-sm { background: #e8f5e9; color: #2e7d32; }
+  .badge-md { background: #e3f2fd; color: #1565c0; }
+  .badge-lg { background: #fff3e0; color: #e65100; }
+  .badge-xl { background: #fce4ec; color: #c62828; }
+  .badge-xl2 { background: #f3e5f5; color: #6a1b9a; }
+  .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .progress-bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+  .section-divider { border: none; border-top: 1px solid #eee; margin: 32px 0; }
+  .config-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+  .config-row:last-child { border-bottom: none; }
+  .config-row .name { flex: 1; font-weight: 500; }
+  .config-row select { width: 120px; flex-shrink: 0; }
+  .config-row input { width: 80px; flex-shrink: 0; text-align: right; }
+  .tab-bar { display: flex; gap: 4px; margin-bottom: 20px; }
+  .tab { padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; background: #eee; color: #666; }
+  .tab.active { background: #2563eb; color: #fff; }
+  .chart-bar-container { display: flex; align-items: end; gap: 4px; height: 160px; margin-top: 12px; }
+  .chart-bar { flex: 1; background: #2563eb; border-radius: 4px 4px 0 0; min-height: 2px; position: relative; transition: height 0.3s; }
+  .chart-bar.projected { background: #93c5fd; border: 1px dashed #2563eb; }
+  .chart-label { text-align: center; font-size: 10px; color: #888; margin-top: 4px; }
+  .chart-labels { display: flex; gap: 4px; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: #666; margin-top: 8px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .note { font-size: 12px; color: #999; margin-top: 8px; line-height: 1.5; }
+  @media (max-width: 768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>ODD 물류비 시뮬레이터</h1>
+  <p class="subtitle">주문 데이터 기반 월별 물류비 예측 & 시뮬레이션</p>
+
+  <!-- 탭 -->
+  <div class="tab-bar">
+    <div class="tab active" onclick="switchTab('realtime')">실시간 예측</div>
+    <div class="tab" onclick="switchTab('simulate')">시뮬레이션</div>
+    <div class="tab" onclick="switchTab('config')">설정</div>
+  </div>
+
+  <!-- ==================== 실시간 예측 탭 ==================== -->
+  <div id="tab-realtime">
+    <div class="card hero">
+      <div class="label" id="predict-month-label">2026년 5월 예상 물류비</div>
+      <div class="amount" id="predict-total">0원</div>
+      <div class="label" id="predict-sub">월 진행률 0% · 예상 주문 0건</div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card metric">
+        <div class="value" id="metric-orders-so-far">0건</div>
+        <div class="label">현재까지 주문</div>
+      </div>
+      <div class="card metric">
+        <div class="value" id="metric-projected-orders">0건</div>
+        <div class="label">월말 예상 주문</div>
+      </div>
+      <div class="card metric">
+        <div class="value" id="metric-daily-avg">0건</div>
+        <div class="label">일평균 주문</div>
+      </div>
+    </div>
+
+    <!-- 일별 주문 추이 차트 -->
+    <div class="card">
+      <h3>일별 주문 추이</h3>
+      <div class="chart-bar-container" id="daily-chart"></div>
+      <div class="chart-labels" id="daily-chart-labels"></div>
+      <div class="legend">
+        <span><span class="legend-dot" style="background:#2563eb"></span>실제</span>
+        <span><span class="legend-dot" style="background:#93c5fd;border:1px dashed #2563eb"></span>예상</span>
+      </div>
+    </div>
+
+    <!-- 박스별 예상 비용 -->
+    <div class="card">
+      <h3>박스 사이즈별 예상 비용</h3>
+      <table>
+        <thead>
+          <tr><th>박스</th><th class="text-center">단가</th><th class="text-center">예상 건수</th><th class="text-right">예상 비용</th></tr>
+        </thead>
+        <tbody id="box-breakdown"></tbody>
+        <tfoot>
+          <tr class="total-row"><td>택배비 합계</td><td></td><td class="text-center bold" id="box-total-count">0</td><td class="text-right bold" id="box-total-cost">0원</td></tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- 전체 비용 내역 -->
+    <div class="card">
+      <h3>월 전체 물류비 내역</h3>
+      <table>
+        <thead><tr><th>항목</th><th class="text-right">금액</th><th class="text-right">비율</th></tr></thead>
+        <tbody id="full-breakdown"></tbody>
+      </table>
+    </div>
+
+    <p class="note">* 예상 주문수 = (현재 주문수 ÷ 경과 일수) × 월 총 일수. 제품별 박스 매핑에 따라 택배비가 계산됩니다.</p>
+  </div>
+
+  <!-- ==================== 시뮬레이션 탭 ==================== -->
+  <div id="tab-simulate" style="display:none">
+    <div class="card hero">
+      <div class="label">시뮬레이션 예상 물류비</div>
+      <div class="amount" id="sim-total">0원</div>
+      <div class="label" id="sim-sub">총 0건</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>제품별 주문 수량</h3>
+        <p class="note" style="margin-bottom:12px">슬라이더를 조절하여 예상 주문수를 입력하세요.</p>
+        <div id="sim-sliders"></div>
+      </div>
+      <div class="card">
+        <h3>비용 내역</h3>
+        <table>
+          <thead><tr><th>항목</th><th class="text-right">금액</th></tr></thead>
+          <tbody id="sim-breakdown"></tbody>
+        </table>
+
+        <hr class="section-divider">
+        <h3>박스 사이즈 분포</h3>
+        <div id="sim-box-dist"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 설정 탭 ==================== -->
+  <div id="tab-config" style="display:none">
+    <div class="grid-2">
+      <div class="card">
+        <h2>제품 설정</h2>
+        <p class="note" style="margin-bottom:16px">판매 중인 제품과 사용하는 박스 사이즈를 설정하세요.</p>
+        <div id="product-config"></div>
+        <div style="margin-top:12px; display:flex; gap:8px;">
+          <input type="text" id="new-product-name" placeholder="새 제품명" style="flex:1">
+          <button class="btn btn-primary" onclick="addProduct()">추가</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>박스 단가</h2>
+        <p class="note" style="margin-bottom:16px">정산서 기준 박스별 택배 단가를 설정하세요.</p>
+        <div id="box-price-config"></div>
+
+        <hr class="section-divider">
+        <h2>월 고정비</h2>
+        <div id="fixed-cost-config"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2>현재 월 주문 데이터 (수동 입력)</h2>
+      <p class="note" style="margin-bottom:16px">API 연동 전 테스트용. 현재까지의 일별 주문 수를 입력하세요.</p>
+      <div class="grid-2">
+        <div>
+          <label>현재 월의 경과 일수</label>
+          <input type="number" id="elapsed-days" value="6" min="1" max="31" onchange="recalc()">
+        </div>
+        <div>
+          <label>월 총 일수</label>
+          <input type="number" id="total-days" value="31" min="28" max="31" onchange="recalc()">
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label>제품별 현재 주문수 입력</label>
+        <div id="current-orders-input" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== 데이터 모델 =====
+
+const BOX_SIZES = ['소', '중', '대', '특대', '특대2', '이형'];
+
+const BOX_BADGE_CLASS = {
+  '소': 'badge-sm', '중': 'badge-md', '대': 'badge-lg',
+  '특대': 'badge-xl', '특대2': 'badge-xl2', '이형': 'badge-xl',
+};
+
+// 기본값 (정산서 기준)
+let boxPrices = { '소': 2250, '중': 2550, '대': 3000, '특대': 4900, '특대2': 5850, '이형': 3000 };
+
+let products = [
+  { name: '제품 A (예시)', box: '소', currentOrders: 8 },
+  { name: '제품 B (예시)', box: '소', currentOrders: 3 },
+  { name: '제품 C (예시)', box: '대', currentOrders: 1 },
+];
+
+let fixedCosts = {
+  '보관비': { type: 'fixed', value: 558000, desc: '월 고정 (팔레트 수 × 18,000)' },
+  '입고비': { type: 'per_order', value: 3000, desc: '입고 건당' },
+  '포장작업비': { type: 'per_order', value: 500, desc: '건당' },
+  '스티커작업비': { type: 'per_order', value: 200, desc: '건당' },
+  '합포비': { type: 'per_order', value: 100, desc: '건당' },
+  'WMS이용비': { type: 'fixed', value: 30000, desc: '월 고정' },
+};
+
+let elapsedDays = 6;
+let totalDays = 31;
+
+// 시뮬레이션 슬라이더 값
+let simOrders = {};
+
+// ===== 계산 로직 =====
+
+function getTotalCurrentOrders() {
+  return products.reduce((sum, p) => sum + (p.currentOrders || 0), 0);
+}
+
+function getProjectedOrders() {
+  if (elapsedDays <= 0) return getTotalCurrentOrders();
+  return products.map(p => ({
+    ...p,
+    projected: Math.round((p.currentOrders || 0) / elapsedDays * totalDays)
+  }));
+}
+
+function calcDeliveryCost(ordersByBox) {
+  let total = 0;
+  for (const [box, count] of Object.entries(ordersByBox)) {
+    total += (boxPrices[box] || 2250) * count;
+  }
+  return total;
+}
+
+function calcFullCost(totalOrders, deliveryCost) {
+  const items = {};
+  items['택배비'] = deliveryCost;
+
+  for (const [name, config] of Object.entries(fixedCosts)) {
+    if (config.type === 'fixed') {
+      items[name] = config.value;
+    } else {
+      items[name] = config.value * totalOrders;
+    }
+  }
+
+  const subtotal = Object.values(items).reduce((a, b) => a + b, 0);
+  items['소계'] = subtotal;
+  items['부가세'] = Math.round(subtotal * 0.1);
+  items['합계'] = subtotal + items['부가세'];
+  return items;
+}
+
+// ===== 렌더링 =====
+
+function recalc() {
+  elapsedDays = parseInt(document.getElementById('elapsed-days')?.value) || 6;
+  totalDays = parseInt(document.getElementById('total-days')?.value) || 31;
+
+  renderRealtime();
+  renderSimulation();
+  renderConfig();
+}
+
+function renderRealtime() {
+  const projected = getProjectedOrders();
+  const totalCurrent = getTotalCurrentOrders();
+  const totalProjected = projected.reduce((s, p) => s + p.projected, 0);
+  const dailyAvg = elapsedDays > 0 ? (totalCurrent / elapsedDays).toFixed(1) : 0;
+  const progress = Math.round(elapsedDays / totalDays * 100);
+
+  // 박스별 집계
+  const boxCounts = {};
+  for (const p of projected) {
+    boxCounts[p.box] = (boxCounts[p.box] || 0) + p.projected;
+  }
+
+  const deliveryCost = calcDeliveryCost(boxCounts);
+  const fullCost = calcFullCost(totalProjected, deliveryCost);
+
+  // Hero
+  const now = new Date();
+  document.getElementById('predict-month-label').textContent =
+    `${now.getFullYear()}년 ${now.getMonth() + 1}월 예상 물류비`;
+  document.getElementById('predict-total').textContent = fullCost['합계'].toLocaleString() + '원';
+  document.getElementById('predict-sub').textContent =
+    `월 진행률 ${progress}% · 예상 주문 ${totalProjected}건`;
+
+  // Metrics
+  document.getElementById('metric-orders-so-far').textContent = totalCurrent + '건';
+  document.getElementById('metric-projected-orders').textContent = totalProjected + '건';
+  document.getElementById('metric-daily-avg').textContent = dailyAvg + '건';
+
+  // Box breakdown table
+  let boxHtml = '';
+  let totalCount = 0;
+  let totalCostSum = 0;
+  for (const box of BOX_SIZES) {
+    const count = boxCounts[box] || 0;
+    if (count === 0 && !products.some(p => p.box === box)) continue;
+    const cost = count * (boxPrices[box] || 0);
+    totalCount += count;
+    totalCostSum += cost;
+    boxHtml += `<tr>
+      <td><span class="badge ${BOX_BADGE_CLASS[box]}">${box}</span></td>
+      <td class="text-center">${(boxPrices[box] || 0).toLocaleString()}원</td>
+      <td class="text-center">${count}건</td>
+      <td class="text-right">${cost.toLocaleString()}원</td>
+    </tr>`;
+  }
+  document.getElementById('box-breakdown').innerHTML = boxHtml;
+  document.getElementById('box-total-count').textContent = totalCount;
+  document.getElementById('box-total-cost').textContent = totalCostSum.toLocaleString() + '원';
+
+  // Full breakdown
+  let fullHtml = '';
+  const total = fullCost['합계'] || 1;
+  for (const [k, v] of Object.entries(fullCost)) {
+    const isSummary = ['소계', '부가세', '합계'].includes(k);
+    const ratio = isSummary ? '' : (v / total * 100).toFixed(1) + '%';
+    const cls = k === '합계' ? 'total-row' : '';
+    fullHtml += `<tr class="${cls}">
+      <td>${k}</td>
+      <td class="text-right">${v.toLocaleString()}원</td>
+      <td class="text-right">${ratio}</td>
+    </tr>`;
+  }
+  document.getElementById('full-breakdown').innerHTML = fullHtml;
+
+  // Daily chart
+  renderDailyChart(totalCurrent, totalProjected);
+}
+
+function renderDailyChart(currentTotal, projectedTotal) {
+  const dailyAvg = elapsedDays > 0 ? currentTotal / elapsedDays : 0;
+  const bars = [];
+  const labels = [];
+
+  for (let d = 1; d <= totalDays; d++) {
+    if (d <= elapsedDays) {
+      // 실제 (균등 분배로 시뮬레이션)
+      bars.push({ value: dailyAvg, projected: false });
+    } else {
+      bars.push({ value: dailyAvg, projected: true });
+    }
+    labels.push(d);
+  }
+
+  const maxVal = Math.max(...bars.map(b => b.value), 1);
+  let chartHtml = '';
+  let labelHtml = '';
+  for (let i = 0; i < bars.length; i++) {
+    const h = Math.max(2, bars[i].value / maxVal * 140);
+    const cls = bars[i].projected ? 'chart-bar projected' : 'chart-bar';
+    chartHtml += `<div class="${cls}" style="height:${h}px" title="${labels[i]}일: ${bars[i].value.toFixed(1)}건"></div>`;
+    if (i % 5 === 0 || i === bars.length - 1) {
+      labelHtml += `<div class="chart-label" style="flex:${i === 0 ? 1 : 5}">${labels[i]}</div>`;
+    }
+  }
+  document.getElementById('daily-chart').innerHTML = chartHtml;
+  document.getElementById('daily-chart-labels').innerHTML = labelHtml;
+}
+
+function renderSimulation() {
+  // Sliders
+  let sliderHtml = '';
+  for (const p of products) {
+    const val = simOrders[p.name] ?? p.currentOrders * 5;
+    simOrders[p.name] = val;
+    sliderHtml += `
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="name">${p.name} <span class="badge ${BOX_BADGE_CLASS[p.box]}">${p.box}</span></span>
+          <span class="val">${val}건</span>
+        </div>
+        <input type="range" min="0" max="500" value="${val}"
+          oninput="updateSimSlider('${p.name}', this.value)">
+      </div>`;
+  }
+  document.getElementById('sim-sliders').innerHTML = sliderHtml;
+
+  // Calculate
+  const boxCounts = {};
+  let totalOrders = 0;
+  for (const p of products) {
+    const count = simOrders[p.name] || 0;
+    boxCounts[p.box] = (boxCounts[p.box] || 0) + count;
+    totalOrders += count;
+  }
+
+  const deliveryCost = calcDeliveryCost(boxCounts);
+  const fullCost = calcFullCost(totalOrders, deliveryCost);
+
+  document.getElementById('sim-total').textContent = fullCost['합계'].toLocaleString() + '원';
+  document.getElementById('sim-sub').textContent = `총 ${totalOrders}건`;
+
+  // Breakdown
+  let breakHtml = '';
+  for (const [k, v] of Object.entries(fullCost)) {
+    const cls = k === '합계' ? 'total-row' : '';
+    breakHtml += `<tr class="${cls}"><td>${k}</td><td class="text-right">${v.toLocaleString()}원</td></tr>`;
+  }
+  document.getElementById('sim-breakdown').innerHTML = breakHtml;
+
+  // Box distribution
+  let distHtml = '';
+  for (const box of BOX_SIZES) {
+    const count = boxCounts[box] || 0;
+    if (count === 0) continue;
+    const pct = totalOrders > 0 ? (count / totalOrders * 100).toFixed(0) : 0;
+    distHtml += `
+      <div style="margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;font-size:13px">
+          <span><span class="badge ${BOX_BADGE_CLASS[box]}">${box}</span> ${count}건</span>
+          <span>${pct}%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${pct}%;background:${box === '소' ? '#4caf50' : box === '중' ? '#2196f3' : box === '대' ? '#ff9800' : '#f44336'}"></div>
+        </div>
+      </div>`;
+  }
+  document.getElementById('sim-box-dist').innerHTML = distHtml;
+}
+
+function renderConfig() {
+  // Product config
+  let prodHtml = '';
+  for (let i = 0; i < products.length; i++) {
+    const p = products[i];
+    let opts = BOX_SIZES.map(b => `<option value="${b}" ${b === p.box ? 'selected' : ''}>${b} (${boxPrices[b]?.toLocaleString()}원)</option>`).join('');
+    prodHtml += `
+      <div class="config-row">
+        <span class="name">${p.name}</span>
+        <select onchange="updateProductBox(${i}, this.value)">${opts}</select>
+        <button onclick="removeProduct(${i})" style="background:none;border:none;color:#e53e3e;cursor:pointer;font-size:18px">&times;</button>
+      </div>`;
+  }
+  document.getElementById('product-config').innerHTML = prodHtml;
+
+  // Box price config
+  let boxHtml = '';
+  for (const box of BOX_SIZES) {
+    boxHtml += `
+      <div class="config-row">
+        <span class="name"><span class="badge ${BOX_BADGE_CLASS[box]}">${box}</span></span>
+        <input type="number" value="${boxPrices[box]}" onchange="updateBoxPrice('${box}', this.value)">
+        <span style="font-size:13px;color:#888">원</span>
+      </div>`;
+  }
+  document.getElementById('box-price-config').innerHTML = boxHtml;
+
+  // Fixed cost config
+  let fixedHtml = '';
+  for (const [name, config] of Object.entries(fixedCosts)) {
+    fixedHtml += `
+      <div class="config-row">
+        <span class="name">${name} <span style="font-size:11px;color:#aaa">(${config.desc})</span></span>
+        <input type="number" value="${config.value}" onchange="updateFixedCost('${name}', this.value)">
+        <span style="font-size:13px;color:#888">원</span>
+      </div>`;
+  }
+  document.getElementById('fixed-cost-config').innerHTML = fixedHtml;
+
+  // Current orders input
+  let ordersHtml = '';
+  for (let i = 0; i < products.length; i++) {
+    const p = products[i];
+    ordersHtml += `
+      <div class="config-row">
+        <span class="name">${p.name} <span class="badge ${BOX_BADGE_CLASS[p.box]}">${p.box}</span></span>
+        <input type="number" value="${p.currentOrders}" min="0"
+          onchange="updateCurrentOrders(${i}, this.value)">
+        <span style="font-size:13px;color:#888">건</span>
+      </div>`;
+  }
+  document.getElementById('current-orders-input').innerHTML = ordersHtml;
+}
+
+// ===== 이벤트 핸들러 =====
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('[id^=tab-]').forEach(t => t.style.display = 'none');
+  event.target.classList.add('active');
+  document.getElementById('tab-' + tab).style.display = 'block';
+  recalc();
+}
+
+function updateSimSlider(name, val) {
+  simOrders[name] = parseInt(val);
+  renderSimulation();
+}
+
+function updateProductBox(idx, box) {
+  products[idx].box = box;
+  saveAndRecalc();
+}
+
+function updateCurrentOrders(idx, val) {
+  products[idx].currentOrders = parseInt(val) || 0;
+  saveAndRecalc();
+}
+
+function updateBoxPrice(box, val) {
+  boxPrices[box] = parseInt(val) || 0;
+  saveAndRecalc();
+}
+
+function updateFixedCost(name, val) {
+  fixedCosts[name].value = parseInt(val) || 0;
+  saveAndRecalc();
+}
+
+function addProduct() {
+  const input = document.getElementById('new-product-name');
+  const name = input.value.trim();
+  if (!name) return;
+  products.push({ name, box: '소', currentOrders: 0 });
+  simOrders[name] = 0;
+  input.value = '';
+  saveAndRecalc();
+}
+
+function removeProduct(idx) {
+  const name = products[idx].name;
+  products.splice(idx, 1);
+  delete simOrders[name];
+  saveAndRecalc();
+}
+
+function saveAndRecalc() {
+  try {
+    localStorage.setItem('oddSim_products', JSON.stringify(products));
+    localStorage.setItem('oddSim_boxPrices', JSON.stringify(boxPrices));
+    localStorage.setItem('oddSim_fixedCosts', JSON.stringify(fixedCosts));
+  } catch {}
+  recalc();
+}
+
+function loadSaved() {
+  try {
+    const p = localStorage.getItem('oddSim_products');
+    if (p) products = JSON.parse(p);
+    const b = localStorage.getItem('oddSim_boxPrices');
+    if (b) boxPrices = JSON.parse(b);
+    const f = localStorage.getItem('oddSim_fixedCosts');
+    if (f) fixedCosts = JSON.parse(f);
+  } catch {}
+
+  // 현재 날짜 기준 경과 일수
+  const now = new Date();
+  elapsedDays = now.getDate();
+  totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+  for (const p of products) {
+    simOrders[p.name] = simOrders[p.name] ?? p.currentOrders * 5;
+  }
+}
+
+// ===== 초기화 =====
+loadSaved();
+recalc();
+</script>
+</body>
+</html>
