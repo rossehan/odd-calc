@@ -58,6 +58,8 @@ function parseSettlementText(text) {
       items['반출비'] = extractAmount(line)
     } else if (line.match(/스티커/)) {
       items['스티커작업비'] = extractAmount(line)
+    } else if (line.match(/포장작업비|포장비/)) {
+      items['포장작업비'] = extractAmount(line)
     } else if (line.match(/합포비/)) {
       items['합포비'] = extractAmount(line)
     } else if (line.match(/WMS/i)) {

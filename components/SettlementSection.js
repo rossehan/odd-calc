@@ -47,7 +47,17 @@ export default function SettlementSection({ months }) {
       const now = new Date()
       const year = s.month > now.getMonth() + 1 ? now.getFullYear() - 1 : now.getFullYear()
       const monthKey = `${year}-${String(s.month).padStart(2, '0')}`
-      dispatch({ type: 'SET_SETTLEMENT', month: monthKey, payload: s.items })
+      const payload = { ...s.items }
+      if (s.total) {
+        // 부가세가 있으면 소계 = 합계 - 부가세, 없으면 소계 = 합계
+        const tax = s.items['부가세'] || 0
+        payload['소계'] = s.total - tax
+        payload['합계'] = s.total
+      }
+      if (s.boxBreakdown) {
+        payload.boxBreakdown = s.boxBreakdown
+      }
+      dispatch({ type: 'SET_SETTLEMENT', month: monthKey, payload })
     }
     setParsedSettlements([])
     setShowUpload(false)
