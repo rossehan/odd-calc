@@ -1,11 +1,12 @@
 import { buildCoupangAuth, getFetch, toKstIsoString } from '@/lib/coupangAuth'
+import { buildDailySummary, classifyProduct } from '@/lib/boxRules'
 import { NextResponse } from 'next/server'
 
 const COUPANG_HOST = 'https://api-gateway.coupang.com'
 
 async function fetchCoupangDelivered(vendorId, from, to) {
   const pFetch = getFetch()
-  let allOrders = []
+  const orderMap = {}
 
   let chunkStart = new Date(from)
   while (chunkStart <= to) {
@@ -24,16 +25,32 @@ async function fetchCoupangDelivered(vendorId, from, to) {
     const res = await pFetch(`${COUPANG_HOST}${path}?${query}`, {
       headers: { Authorization: auth },
     })
-    const data = await res.json()
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      console.error(`쿠팡 API ${res.status}: ${text.slice(0, 200)}`)
+      chunkStart.setDate(chunkStart.getDate() + 7)
+      continue
+    }
+    const text = await res.text()
+    if (!text) { chunkStart.setDate(chunkStart.getDate() + 7); continue }
+    const data = JSON.parse(text)
 
     if (data.data) {
       for (const sheet of data.data) {
+        const orderId = sheet.orderId
+        const date = toKstIsoString(new Date(sheet.orderedAt)).slice(0, 10)
+        if (!orderMap[orderId]) {
+          orderMap[orderId] = { orderId, date, items: [], totalQty: 0, amount: 0 }
+        }
         for (const item of sheet.orderItems || []) {
-          allOrders.push({
-            orderId: sheet.orderId,
+          const qty = Number(item.shippingCount) || 1
+          orderMap[orderId].items.push({
+            name: item.vendorItemName || '',
+            qty,
             amount: Number(item.orderPrice) || 0,
-            quantity: Number(item.shippingCount) || 1,
           })
+          orderMap[orderId].totalQty += qty
+          orderMap[orderId].amount += Number(item.orderPrice) || 0
         }
       }
     }
@@ -41,7 +58,7 @@ async function fetchCoupangDelivered(vendorId, from, to) {
     chunkStart.setDate(chunkStart.getDate() + 7)
   }
 
-  return allOrders
+  return Object.values(orderMap)
 }
 
 export async function GET(request) {
@@ -57,6 +74,7 @@ export async function GET(request) {
     const to = new Date(year, month, 0, 23, 59, 59)
 
     const orders = await fetchCoupangDelivered(vendorId, from, to)
+    const dailySummary = buildDailySummary(orders)
 
     const count = orders.length
     const revenue = orders.reduce((sum, o) => sum + o.amount, 0)
@@ -66,6 +84,7 @@ export async function GET(request) {
       month: `${year}-${String(month).padStart(2, '0')}`,
       orderCount: count,
       revenue,
+      dailySummary,
     })
   } catch (err) {
     console.error('쿠팡 주문 조회 에러:', err)

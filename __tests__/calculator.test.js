@@ -1,4 +1,4 @@
-import { calcMonthCost, predictNextMonth, calcRevenueRatio, crossValidate, calcBoxRatios, predictCurrentMonth } from '@/lib/calculator'
+import { calcMonthCost, calcMonthCostV2, predictNextMonth, calcRevenueRatio, crossValidate, calcBoxRatios, predictCurrentMonth } from '@/lib/calculator'
 
 describe('calcMonthCost', () => {
   test('calculates delivery cost from order count', () => {
@@ -144,6 +144,50 @@ describe('predictCurrentMonth', () => {
       pricing: { '택배비_소': 2250, 'WMS이용비': 30000 },
     })
     expect(result.projectedOrders).toBe(0)
+  })
+})
+
+describe('calcMonthCostV2 (박스 분포 기반)', () => {
+  const pricing = {
+    '택배비_소': 2250, '택배비_중': 2550, '택배비_대': 3000, '택배비_특대': 4900,
+    '포장작업비': 300, '합포비_건당': 500, 'WMS이용비': 30000,
+    '보관비_월추정': 50000, '입고비_월추정': 30000, '스티커작업비_월추정': 10000,
+  }
+
+  test('박스 분포로 택배비 계산', () => {
+    const result = calcMonthCostV2({
+      orderCount: 10,
+      pricing,
+      boxDist: { '소': 5, '중': 3, '대': 2 },
+      comboCount: 5,
+    })
+    expect(result['택배비']).toBe(24900)
+    expect(result['포장작업비']).toBe(3000)
+    expect(result['합포비']).toBe(2500)
+    expect(result['WMS이용비']).toBe(30000)
+  })
+
+  test('보정계수 적용', () => {
+    const correctionFactors = {
+      '보관비': { factor: 1.15, history: [] },
+      '입고비': { factor: 1.05, history: [] },
+    }
+    const result = calcMonthCostV2({
+      orderCount: 10, pricing, boxDist: { '소': 10 },
+      comboCount: 0, correctionFactors,
+    })
+    expect(result['보관비']).toBe(57500)
+    expect(result['입고비']).toBe(31500)
+  })
+
+  test('정산서 실제값이 보정계수보다 우선', () => {
+    const correctionFactors = { '보관비': { factor: 1.5, history: [] } }
+    const result = calcMonthCostV2({
+      orderCount: 10, pricing, boxDist: { '소': 10 },
+      comboCount: 0, correctionFactors,
+      settlement: { '보관비': 60000 },
+    })
+    expect(result['보관비']).toBe(60000)
   })
 })
 

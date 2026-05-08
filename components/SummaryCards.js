@@ -12,7 +12,7 @@ function Card({ label, value, sub }) {
 
 export default function SummaryCards({ prevChange, revenueRatio, topCost, hasApi }) {
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <Card
         label="전월 대비"
         value={prevChange != null ? `${prevChange > 0 ? '+' : ''}${prevChange.toFixed(1)}%` : '-'}

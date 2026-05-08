@@ -1,6 +1,7 @@
 'use client'
 import { createContext, useContext, useReducer, useEffect } from 'react'
 import { storage } from '@/lib/storage'
+import { updateCorrectionFactor } from '@/lib/prediction'
 
 const AppContext = createContext()
 
@@ -11,6 +12,8 @@ const initialState = {
   apiOrders: {},
   onboarded: false,
   quotePdf: null,
+  dailyOrders: {},
+  correctionFactors: {},
   loading: true,
 }
 
@@ -36,6 +39,29 @@ function reducer(state, action) {
     case 'SET_QUOTE_PDF':
       storage.setQuotePdf(action.payload)
       return { ...state, quotePdf: action.payload }
+    case 'SET_DAILY_ORDERS':
+      storage.setDailyOrders(action.month, action.payload)
+      return { ...state, dailyOrders: { ...state.dailyOrders, [action.month]: action.payload } }
+    case 'SET_CORRECTION_FACTORS':
+      storage.setCorrectionFactors(action.payload)
+      return { ...state, correctionFactors: action.payload }
+    case 'UPDATE_CORRECTION': {
+      const factors = { ...state.correctionFactors }
+      const item = action.item
+      const prev = factors[item] || { factor: 1.0, history: [] }
+      const newFactor = updateCorrectionFactor({
+        prevFactor: prev.factor,
+        predicted: action.predicted,
+        actual: action.actual,
+        historyCount: prev.history.length,
+      })
+      factors[item] = {
+        factor: newFactor,
+        history: [...prev.history, { month: action.month, predicted: action.predicted, actual: action.actual }],
+      }
+      storage.setCorrectionFactors(factors)
+      return { ...state, correctionFactors: factors }
+    }
     default:
       return state
   }
@@ -54,6 +80,8 @@ export function AppProvider({ children }) {
         apiOrders: storage.getApiOrders(),
         onboarded: storage.isOnboarded(),
         quotePdf: storage.getQuotePdf(),
+        dailyOrders: storage.getDailyOrders(),
+        correctionFactors: storage.getCorrectionFactors(),
       },
     })
   }, [])

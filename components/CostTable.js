@@ -13,19 +13,19 @@ export default function CostTable({ monthlyData, months }) {
 
   return (
     <div className="bg-white rounded-xl shadow-sm border overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm min-w-[500px]">
         <thead>
           <tr className="border-b bg-gray-50">
-            <th className="text-left p-3 font-medium text-gray-600">항목</th>
+            <th className="text-left p-3 font-medium text-gray-600 sticky left-0 bg-gray-50 z-10">항목</th>
             {months.map(m => (
-              <th key={m} className="text-right p-3 font-medium text-gray-600">{m}</th>
+              <th key={m} className="text-right p-3 font-medium text-gray-600 whitespace-nowrap">{m}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {COST_ITEMS.map(item => (
             <tr key={item} className={`border-b ${item === '합계' ? 'font-bold bg-blue-50' : ''}`}>
-              <td className="p-3 text-gray-700">{item}</td>
+              <td className={`p-3 text-gray-700 sticky left-0 z-10 ${item === '합계' ? 'bg-blue-50' : 'bg-white'}`}>{item}</td>
               {months.map(m => (
                 <td key={m} className="p-3 text-right text-gray-900">
                   {monthlyData[m]?.[item] != null

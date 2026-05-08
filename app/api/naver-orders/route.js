@@ -1,4 +1,5 @@
 import { getNaverAccessToken, getFetch, NAVER_API_BASE } from '@/lib/naverAuth'
+import { buildDailySummary } from '@/lib/boxRules'
 import { NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
@@ -62,6 +63,8 @@ export async function GET(request) {
     let totalRevenue = 0
     const batchSize = 50
 
+    const groupedOrders = {}
+
     for (let i = 0; i < orderIds.length; i += batchSize) {
       const batch = orderIds.slice(i, i + batchSize)
       const detailRes = await pFetch(
@@ -78,16 +81,36 @@ export async function GET(request) {
       const detailData = await detailRes.json()
       if (detailData.data) {
         for (const item of detailData.data) {
-          totalRevenue += item.productOrder?.totalPaymentAmount || 0
+          const po = item.productOrder
+          if (!po) continue
+          totalRevenue += po.totalPaymentAmount || 0
+
+          const groupKey = po.orderId || `${po.ordererName}_${(po.paymentDate || '').slice(0, 10)}`
+          const date = (po.paymentDate || '').slice(0, 10)
+          if (!groupedOrders[groupKey]) {
+            groupedOrders[groupKey] = { orderId: groupKey, date, items: [], totalQty: 0, amount: 0 }
+          }
+          const qty = po.quantity || 1
+          groupedOrders[groupKey].items.push({
+            name: po.productName || '',
+            qty,
+            amount: po.totalPaymentAmount || 0,
+          })
+          groupedOrders[groupKey].totalQty += qty
+          groupedOrders[groupKey].amount += po.totalPaymentAmount || 0
         }
       }
     }
 
+    const groupedList = Object.values(groupedOrders)
+    const dailySummary = buildDailySummary(groupedList)
+
     return NextResponse.json({
       success: true,
       month: `${year}-${String(month).padStart(2, '0')}`,
-      orderCount: orderIds.length,
+      orderCount: groupedList.length,
       revenue: totalRevenue,
+      dailySummary,
     })
   } catch (err) {
     console.error('네이버 주문 조회 에러:', err)
