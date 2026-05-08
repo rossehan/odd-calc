@@ -59,6 +59,27 @@ describe('calcMonthCost', () => {
     expect(result['부가세']).toBe(Math.round(subtotal * 0.1))
     expect(result['합계']).toBe(subtotal + Math.round(subtotal * 0.1))
   })
+
+  test('정산서에 합계가 있으면 그대로 사용', () => {
+    const result = calcMonthCost({
+      orderCount: 300,
+      pricing: { '택배비_소': 2250, 'WMS이용비': 30000, '포장작업비': 500 },
+      settlement: {
+        '택배비': 450000,
+        '포장작업비': 150000,
+        'WMS이용비': 30000,
+        '보관비': 200000,
+        '입고비': 80000,
+        '부가세': 102100,
+        '소계': 910000,
+        '합계': 1123540,
+      },
+    })
+    expect(result['합계']).toBe(1123540)
+    expect(result['택배비']).toBe(450000)
+    expect(result['포장작업비']).toBe(150000)
+    expect(result['부가세']).toBe(102100)
+  })
 })
 
 describe('predictNextMonth', () => {
